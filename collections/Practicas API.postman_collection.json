@@ -1,0 +1,415 @@
+{
+  "info": {
+    "_postman_id": "85bf12d6-1db3-4730-9476-28a91aa14990",
+    "name": "Practicas API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "55445056",
+    "_collection_link": "https://go.postman.co/collection/55445056-85bf12d6-1db3-4730-9476-28a91aa14990?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "AddBook",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Generar un ISBN dinámico utilizando el código de empresa y un número aleatorio",
+              "",
+              "const code = pm.globals.get(\"companyCode\"); // Obtiene el prefijo de la empresa almacenado en la variable global companyCode",
+              "const val = pm.variables.replaceIn(\"{{$randomInt}}\"); // Genera un número aleatorio para complementar el ISBN",
+              "pm.collectionVariables.set(\"isbn\", code + val); // Construye el ISBN concatenando el código de empresa con el número aleatorio y lo guarda como variable de colección",
+              "",
+              "",
+              "// Obtener datos del archivo CSV para ejecutar pruebas basadas en datos (Data Driven Testing)",
+              "",
+              "pm.collectionVariables.set(\"book_name\",pm.iterationData.get(\"BookName\")); // Obtiene el nombre del libro de la fila actual del CSV y lo guarda en la variable de colección book_name",
+              "console.log(pm.collectionVariables.get(\"book_name\")); // Muestra en consola el nombre del libro cargado para esta iteración",
+              "",
+              "pm.collectionVariables.set(\"author_name\",pm.iterationData.get(\"Author\")); // Obtiene el nombre del autor de la fila actual del CSV y lo guarda en la variable de colección author_name",
+              "console.log(pm.collectionVariables.get(\"author_name\")); // Muestra en consola el nombre del autor cargado para esta iteración"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// ==========================================",
+              "// CONFIGURACIÓN INICIAL Y OBTENCIÓN DE DATOS",
+              "// ==========================================",
+              "",
+              "// Inicializar la variable flag en false.",
+              "// Esta variable se utilizará para controlar el flujo de ejecución entre requests.",
+              "pm.collectionVariables.set(\"flag\",false);",
+              "",
+              "// Convertir la respuesta de la API a un objeto JSON para acceder fácilmente a sus propiedades.",
+              "const jsonData = pm.response.json();",
+              "",
+              "// Obtener el Body enviado en la solicitud y convertirlo de texto JSON a objeto JavaScript.",
+              "var req = JSON.parse(pm.request.body.raw);",
+              "",
+              "// Mostrar la respuesta completa en la consola de Postman para depuración.",
+              "console.log(jsonData);",
+              "",
+              "// Obtener el ID generado por la API al crear el libro.",
+              "const bookId = jsonData.ID;",
+              "",
+              "// Guardar el ID generado en una variable de entorno para reutilizarlo en otras peticiones.",
+              "pm.environment.set(\"book_id\",bookId);",
+              "",
+              "",
+              "// ==========================================",
+              "// FUNCIONES AUXILIARES",
+              "// ==========================================",
+              "",
+              "// Función encargada de preparar la eliminación del libro cuando ya existe.",
+              "function cleanupScript()",
+              "{",
+              "    // Generar el ID esperado utilizando los datos enviados en la petición.",
+              "    const book_id = generateBookId();",
+              "",
+              "    // Guardar el ID generado en una variable de entorno para que pueda utilizarse en DeleteBook.",
+              "    pm.environment.set(\"book_id\",book_id);",
+              "",
+              "    // Activar la bandera para indicar que se debe regresar a AddBook después de eliminar el registro.",
+              "    pm.collectionVariables.set(\"flag\",true);",
+              "",
+              "    // Redirigir el flujo hacia la request DeleteBook.",
+              "    postman.setNextRequest(\"DeleteBook\");",
+              "}",
+              "",
+              "",
+              "// Función encargada de construir el ID esperado.",
+              "// La API genera el ID concatenando ISBN + aisle.",
+              "function generateBookId()",
+              "{",
+              "    // Concatenar los valores enviados en el Body.",
+              "    const expected_id = req.isbn + req.aisle;",
+              "",
+              "    // Retornar el ID construido.",
+              "    return expected_id;",
+              "}",
+              "",
+              "",
+              "// ==========================================",
+              "// VALIDACIÓN DE RESPUESTA PRINCIPAL",
+              "// ==========================================",
+              "",
+              "pm.test(\"Validate Status Code is 200\",function()",
+              "{",
+              "    try",
+              "    {",
+              "        // Verificar que la API haya respondido con código HTTP 200.",
+              "        pm.response.to.have.status(200);",
+              "",
+              "        // Verificar que exista la propiedad Msg dentro de la respuesta.",
+              "        pm.expect(jsonData).have.property(\"Msg\");",
+              "",
+              "        // Validar que el mensaje retornado sea exactamente \"successfully added\".",
+              "        pm.expect(jsonData.Msg).to.eql(\"successfully added\");",
+              "",
+              "    }",
+              "    catch(err)",
+              "    {",
+              "        // Si ocurre un error durante las validaciones anteriores,",
+              "        // verificar si el motivo es que el libro ya existe.",
+              "        if(jsonData.msg.includes(\"exists\"))",
+              "        {",
+              "            // Ejecutar el flujo de limpieza para eliminar el libro existente.",
+              "            cleanupScript();",
+              "        }",
+              "    }",
+              "",
+              "});",
+              "",
+              "",
+              "// ==========================================",
+              "// VALIDACIÓN DE HEADERS Y RENDIMIENTO",
+              "// ==========================================",
+              "",
+              "pm.test(\"Headers cookies responstime validations\",function()",
+              "{",
+              "    // Verificar que la respuesta contenga el header Content-Type.",
+              "    pm.response.to.have.header(\"Content-Type\");",
+              "",
+              "    // Validar que el Content-Type corresponda al formato JSON esperado.",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\"))",
+              "        .to.eql(\"application/json;charset=UTF-8\");",
+              "",
+              "    // Verificar que el tiempo de respuesta sea menor a 2000 ms.",
+              "    pm.expect(pm.response.responseTime)",
+              "        .to.be.below(2000);",
+              "",
+              "    // Verificar que la respuesta incluya el mensaje \"successfully added\".",
+              "    pm.expect(pm.response.text())",
+              "        .to.include(\"successfully added\");",
+              "});",
+              "",
+              "",
+              "// ==========================================",
+              "// VALIDACIÓN DE LÓGICA DE NEGOCIO",
+              "// ==========================================",
+              "",
+              "pm.test(\" ID Logic validation\",function()",
+              "{",
+              "    // Generar el ID esperado utilizando la misma lógica de la aplicación.",
+              "    const expected_id = generateBookId();",
+              "",
+              "    // Comparar el ID generado localmente con el ID retornado por la API.",
+              "    pm.expect(expected_id).to.eql(bookId);",
+              "",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n\"name\":\"{{book_name}}\",\n\"isbn\":\"{{isbn}}\",\n\"aisle\":\"25\",\n\"author\":\"{{author_name}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/Library/Addbook.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "Library",
+            "Addbook.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GetBook",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const getBookResponse = pm.response.json();",
+              "const schema = {",
+              "  \"type\": \"array\",",
+              "  \"items\": [",
+              "    {",
+              "      \"type\": \"object\",",
+              "      \"properties\": {",
+              "        \"book_name\": {",
+              "          \"type\": \"string\"",
+              "        },",
+              "        \"isbn\": {",
+              "          \"type\": \"string\"",
+              "        },",
+              "        \"aisle\": {",
+              "          \"type\": \"string\"",
+              "        },",
+              "        \"author\": {",
+              "          \"type\": \"string\"",
+              "        }",
+              "      },",
+              "      \"required\": [",
+              "        \"book_name\",",
+              "        \"isbn\",",
+              "        \"aisle\",",
+              "        \"author\"",
+              "      ]",
+              "    }",
+              "  ]",
+              "}",
+              "",
+              "pm.test(\"Validate the Json response logic\", function()",
+              "{",
+              "    console.log(getBookResponse);",
+              "    pm.expect(getBookResponse[0].author).to.eql(pm.collectionVariables.get(\"author_name\")); // Replace with the actual variable name",
+              "    pm.expect(getBookResponse[0].isbn).to.eql(pm.collectionVariables.get(\"isbn\")) // ",
+              "",
+              "}) ",
+              "",
+              "pm.test(\"Validate the Json response schema\", function() {",
+              "    pm.response.to.have.status(200); // Check if the response status is 200",
+              "    pm.response.to.have.jsonSchema(schema);",
+              "})"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/Library//GetBook.php?ID={{book_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "Library",
+            "",
+            "GetBook.php"
+          ],
+          "query": [
+            {
+              "key": "ID",
+              "value": "{{book_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "DeleteBook",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const schema = {",
+              "  \"type\": \"object\",",
+              "  \"properties\": {",
+              "    \"msg\": {",
+              "      \"type\": \"string\"",
+              "    }",
+              "  },",
+              "  \"required\": [",
+              "    \"msg\"",
+              "  ]",
+              "}",
+              "",
+              "pm.test(\"Validate the Json response code\", function() {",
+              "    pm.response.to.have.status(200); // Check if the response status is 200",
+              "    pm.response.to.have.jsonSchema(schema);",
+              "    const jsonData = pm.response.json();",
+              "    pm.expect(jsonData.msg).to.eql(\"book is successfully deleted\");",
+              "    if (pm.collectionVariables.get(\"flag\"))",
+              "    {",
+              "    pm.execution.setNextRequest(\"AddBook\");",
+              "    }",
+              "",
+              "})"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "packages": {},
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n \n\"ID\" : \"{{book_id}}\"\n \n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/Library/DeleteBook.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "Library",
+            "DeleteBook.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "isbn",
+      "value": ""
+    },
+    {
+      "key": "author_name",
+      "value": ""
+    },
+    {
+      "key": "book_name",
+      "value": ""
+    },
+    {
+      "key": "flag",
+      "value": ""
+    }
+  ]
+}
